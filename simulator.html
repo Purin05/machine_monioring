@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sensor Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c0f;--bg2:#111418;--bg3:#181c22;--bg4:#1e2430;
+  --border:#252b36;--border2:#323a48;
+  --text:#dce3f0;--muted:#6b7794;--dim:#3a4155;
+  --cyan:#00d4ff;--green:#1fd98a;--amber:#f5a623;--red:#ff4060;--blue:#4d9fff;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans Thai',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+header{
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:0 24px;height:52px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.logo{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.1em;display:flex;align-items:center;gap:8px;}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 1.5s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.hright{display:flex;align-items:center;gap:12px;}
+.back-btn{font-family:var(--mono);font-size:11px;background:transparent;border:1px solid var(--border2);color:var(--muted);padding:5px 12px;border-radius:4px;cursor:pointer;text-decoration:none;transition:all .15s;}
+.back-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+main{padding:20px 24px;max-width:1400px;margin:0 auto;}
+
+/* Machine selector */
+.machine-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+.mtab{font-family:var(--mono);font-size:11px;padding:7px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;transition:all .15s;letter-spacing:.05em;}
+.mtab:hover{border-color:var(--border2);color:var(--text);}
+.mtab.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.06);}
+
+/* Main grid */
+.grid{display:grid;grid-template-columns:360px 1fr;gap:20px;}
+
+/* Control panel */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.panel-hd{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+.panel-bd{padding:18px;}
+
+/* Sliders */
+.sensor-ctrl{margin-bottom:16px;}
+.sc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.sc-label{font-size:12px;color:var(--muted);font-family:var(--mono);}
+.sc-val{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--text);min-width:70px;text-align:right;}
+.sc-val.warn{color:var(--amber);}
+.sc-val.crit{color:var(--red);}
+input[type=range]{width:100%;accent-color:var(--cyan);}
+
+/* Status btn */
+.status-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:18px;}
+.sbtn{font-family:var(--mono);font-size:10px;padding:8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;letter-spacing:.06em;text-transform:uppercase;transition:all .15s;}
+.sbtn:hover{background:var(--bg4);}
+.sbtn.s-Running{border-color:var(--green);color:var(--green);background:rgba(31,217,138,.08);}
+.sbtn.s-Idle{border-color:var(--amber);color:var(--amber);background:rgba(245,166,35,.08);}
+.sbtn.s-Stopped{border-color:var(--blue);color:var(--blue);background:rgba(77,159,255,.08);}
+.sbtn.s-Breakdown{border-color:var(--red);color:var(--red);background:rgba(255,64,96,.08);}
+
+/* Send button */
+.btn-send{width:100%;background:var(--cyan);color:#0a0c0f;border:none;padding:11px;border-radius:8px;font-family:var(--mono);font-size:12px;font-weight:500;cursor:pointer;letter-spacing:.05em;transition:opacity .15s;margin-bottom:10px;}
+.btn-send:hover{opacity:.85;}
+.btn-send:disabled{opacity:.35;cursor:not-allowed;}
+
+.btn-auto{width:100%;background:transparent;color:var(--green);border:1px solid var(--green);padding:10px;border-radius:8px;font-family:var(--mono);font-size:12px;cursor:pointer;letter-spacing:.05em;transition:all .15s;}
+.btn-auto:hover{background:rgba(31,217,138,.08);}
+.btn-auto.on{background:rgba(31,217,138,.12);border-color:var(--green);}
+
+/* Log */
+.log-wrap{max-height:160px;overflow-y:auto;margin-top:14px;}
+.log-item{font-family:var(--mono);font-size:10px;padding:4px 0;border-bottom:1px solid var(--border);color:var(--muted);}
+.log-item.ok{color:var(--green);}
+.log-item.alert{color:var(--red);}
+.log-ts{color:var(--dim);margin-right:8px;}
+
+/* Charts panel */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.chart-title{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.chart-cur{font-size:18px;font-weight:500;color:var(--text);font-family:var(--mono);}
+.chart-cur.warn{color:var(--amber);}
+.chart-cur.crit{color:var(--red);}
+canvas{width:100%!important;}
+
+/* Alert toast */
+#alert-toast{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px;max-width:320px;}
+.toast-item{background:var(--bg3);border:1px solid rgba(255,64,96,.5);border-radius:8px;padding:10px 14px;font-family:var(--mono);font-size:11px;color:var(--red);animation:slideIn .3s ease;}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* Interval selector */
+.interval-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.interval-label{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.interval-sel{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:5px;font-family:var(--mono);font-size:11px;flex:1;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    SENSOR SIMULATOR
+  </div>
+  <div class="hright">
+    <a href="index.html" class="back-btn">← Dashboard</a>
+  </div>
+</header>
+
+<main>
+  <div class="machine-tabs" id="machine-tabs"></div>
+
+  <div class="grid">
+    <!-- Control Panel -->
+    <div>
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-title">ควบคุมค่าเซนเซอร์</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--muted)" id="cur-machine">–</span>
+        </div>
+        <div class="panel-bd">
+
+          <div class="status-row">
+            <button class="sbtn s-Running" onclick="setStatus('Running')">Running</button>
+            <button class="sbtn s-Idle"    onclick="setStatus('Idle')">Idle</button>
+            <button class="sbtn s-Stopped" onclick="setStatus('Stopped')">Stopped</button>
+            <button class="sbtn s-Breakdown" onclick="setStatus('Breakdown')">Breakdown</button>
+          </div>
+
+          <div class="sensor-ctrl">
+            <div class="sc-top"><span class="sc-label">Vibration (mm/s)</span><span class="sc-val" id="v-vib">2.0</span></div>
+            <input type="range" id="s-vib" min="0" max="8" step="0.1" value="2.0" oninput="updateSlider('vib',this.value)">
+          </div>
+          <div class="sensor-ctrl">
+            <div class="sc-top"><span class="sc-label">Temperature (°C)</span><span class="sc-val" id="v-temp">65.0</span></div>
+            <input type="range" id="s-temp" min="20" max="120" step="0.5" value="65" oninput="updateSlider('temp',this.value)">
+          </div>
+          <div class="sensor-ctrl">
+            <div class="sc-top"><span class="sc-label">Current (A)</span><span class="sc-val" id="v-amp">18.0</span></div>
+            <input type="range" id="s-amp" min="0" max="60" step="0.5" value="18" oninput="updateSlider('amp',this.value)">
+          </div>
+          <div class="sensor-ctrl">
+            <div class="sc-top"><span class="sc-label">Pressure (bar)</span><span class="sc-val" id="v-pres">6.0</span></div>
+            <input type="range" id="s-pres" min="0" max="12" step="0.1" value="6" oninput="updateSlider('pres',this.value)">
+          </div>
+          <div class="sensor-ctrl">
+            <div class="sc-top"><span class="sc-label">Oil Level (%)</span><span class="sc-val" id="v-oil">80.0</span></div>
+            <input type="range" id="s-oil" min="0" max="100" step="1" value="80" oninput="updateSlider('oil',this.value)">
+          </div>
+
+          <div class="interval-row">
+            <span class="interval-label">ส่งทุก</span>
+            <select class="interval-sel" id="interval-sel">
+              <option value="3000">3 วินาที</option>
+              <option value="5000" selected>5 วินาที</option>
+              <option value="10000">10 วินาที</option>
+              <option value="30000">30 วินาที</option>
+            </select>
+          </div>
+
+          <button class="btn-send" id="send-btn" onclick="sendOnce()">ส่งค่าครั้งเดียว ↗</button>
+          <button class="btn-auto" id="auto-btn" onclick="toggleAuto()">เริ่ม Auto Send</button>
+
+          <div class="log-wrap" id="log-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Vibration <span class="chart-cur" id="cur-vib">–</span></div>
+        <canvas id="chart-vib" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Temperature <span class="chart-cur" id="cur-temp">–</span></div>
+        <canvas id="chart-temp" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Current <span class="chart-cur" id="cur-amp">–</span></div>
+        <canvas id="chart-amp" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Pressure <span class="chart-cur" id="cur-pres">–</span></div>
+        <canvas id="chart-pres" height="120"></canvas>
+      </div>
+      <div class="chart-card" style="grid-column:1/-1">
+        <div class="chart-title">Oil Level <span class="chart-cur" id="cur-oil">–</span></div>
+        <canvas id="chart-oil" height="80"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="alert-toast"></div>
+
+<script>
+const API_SIM = 'api/simulator.php';
+const API_MCH = 'api/machines.php';
+
+let machines = [];
+let selectedMachine = null;
+let autoInterval = null;
+let charts = {};
+
+// Chart colors
+const CC = {
+  vib:  '#f5a623', temp: '#ff4060',
+  amp:  '#4d9fff', pres: '#1fd98a', oil:  '#00d4ff'
+};
+
+function makeChart(id, color, unit, max) {
+  const ctx = document.getElementById(id).getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        data: [], borderColor: color, backgroundColor: color+'22',
+        borderWidth: 2, pointRadius: 2, fill: true, tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true, animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#6b7794', font: { size: 9 } }, grid: { color: '#1e2430' } },
+        y: { ticks: { color: '#6b7794', font: { size: 9 },
+                      callback: v => v.toFixed(1) + unit },
+             grid: { color: '#1e2430' }, suggestedMax: max }
+      }
+    }
+  });
+}
+
+function initCharts() {
+  charts.vib  = makeChart('chart-vib',  CC.vib,  ' mm/s', 8);
+  charts.temp = makeChart('chart-temp', CC.temp, ' °C',   120);
+  charts.amp  = makeChart('chart-amp',  CC.amp,  ' A',    60);
+  charts.pres = makeChart('chart-pres', CC.pres, ' bar',  12);
+  charts.oil  = makeChart('chart-oil',  CC.oil,  ' %',    100);
+}
+
+function pushChart(key, label, value) {
+  const c = charts[key];
+  if (!c) return;
+  c.data.labels.push(label);
+  c.data.datasets[0].data.push(value);
+  if (c.data.labels.length > 20) {
+    c.data.labels.shift();
+    c.data.datasets[0].data.shift();
+  }
+  c.update();
+}
+
+function updateCurrentDisplay(key, val, warnVal, critVal) {
+  const el = document.getElementById('cur-' + key);
+  if (!el) return;
+  el.textContent = parseFloat(val).toFixed(1);
+  el.className = 'chart-cur' + (val >= critVal ? ' crit' : val >= warnVal ? ' warn' : '');
+}
+
+async function loadMachines() {
+  const r = await fetch(`${API_MCH}?action=list`);
+  machines = await r.json();
+  const tabs = document.getElementById('machine-tabs');
+  tabs.innerHTML = machines.map((m, i) => `
+    <div class="mtab${i===0?' active':''}" onclick="selectMachine(${m.machine_id}, this)">
+      ${m.machine_code}
+    </div>`).join('');
+  if (machines.length) selectMachine(machines[0].machine_id, tabs.children[0]);
+}
+
+async function selectMachine(id, el) {
+  selectedMachine = id;
+  document.querySelectorAll('.mtab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const m = machines.find(x => x.machine_id == id);
+  document.getElementById('cur-machine').textContent = m ? m.name : '';
+  Object.values(charts).forEach(c => { c.data.labels = []; c.data.datasets[0].data = []; c.update(); });
+  await loadHistory(id);
+}
+
+async function loadHistory(id) {
+  const r = await fetch(`${API_SIM}?action=history&id=${id}`);
+  const rows = await r.json();
+  rows.forEach(row => {
+    const t = row.recorded_at.slice(11, 19);
+    pushChart('vib',  t, row.vibration);
+    pushChart('temp', t, row.temperature);
+    pushChart('amp',  t, row.current_amp);
+    pushChart('pres', t, row.pressure);
+    pushChart('oil',  t, row.oil_level);
+  });
+  if (rows.length) {
+    const last = rows[rows.length-1];
+    updateCurrentDisplay('vib',  last.vibration,   3.5, 5.0);
+    updateCurrentDisplay('temp', last.temperature, 75,  85);
+    updateCurrentDisplay('amp',  last.current_amp, 35,  50);
+    updateCurrentDisplay('pres', last.pressure,    9,   11);
+    updateCurrentDisplay('oil',  last.oil_level,   30,  15);
+  }
+}
+
+function updateSlider(key, val) {
+  const v = parseFloat(val).toFixed(1);
+  document.getElementById('v-' + key).textContent = v;
+  const warnMap = { vib:3.5, temp:75, amp:35, pres:9, oil:30 };
+  const critMap = { vib:5.0, temp:85, amp:50, pres:11, oil:15 };
+  const el = document.getElementById('v-' + key);
+  const fv = parseFloat(v);
+  el.className = 'sc-val' + (fv >= critMap[key] ? ' crit' : fv >= warnMap[key] ? ' warn' : '');
+}
+
+async function sendOnce() {
+  if (!selectedMachine) return;
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  const body = {
+    machine_id:  selectedMachine,
+    vibration:   parseFloat(document.getElementById('s-vib').value),
+    temperature: parseFloat(document.getElementById('s-temp').value),
+    current_amp: parseFloat(document.getElementById('s-amp').value),
+    pressure:    parseFloat(document.getElementById('s-pres').value),
+    oil_level:   parseFloat(document.getElementById('s-oil').value),
+  };
+  try {
+    const r = await fetch(`${API_SIM}?action=push`, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    const t = new Date().toLocaleTimeString('th-TH');
+    const hasAlert = data.alerts_triggered && data.alerts_triggered.length > 0;
+    addLog(t, `ส่งค่าแล้ว vib=${body.vibration} temp=${body.temperature}`, hasAlert ? 'alert' : 'ok');
+    if (hasAlert) {
+      data.alerts_triggered.forEach(a => showAlertToast(a));
+    }
+    const label = new Date().toLocaleTimeString('th-TH');
+    pushChart('vib',  label, body.vibration);
+    pushChart('temp', label, body.temperature);
+    pushChart('amp',  label, body.current_amp);
+    pushChart('pres', label, body.pressure);
+    pushChart('oil',  label, body.oil_level);
+    updateCurrentDisplay('vib',  body.vibration,   3.5, 5.0);
+    updateCurrentDisplay('temp', body.temperature, 75,  85);
+    updateCurrentDisplay('amp',  body.current_amp, 35,  50);
+    updateCurrentDisplay('pres', body.pressure,    9,   11);
+    updateCurrentDisplay('oil',  body.oil_level,   30,  15);
+  } catch(e) {
+    addLog('Error', e.message, 'alert');
+  }
+  btn.disabled = false;
+}
+
+function toggleAuto() {
+  const btn = document.getElementById('auto-btn');
+  if (autoInterval) {
+    clearInterval(autoInterval);
+    autoInterval = null;
+    btn.textContent = 'เริ่ม Auto Send';
+    btn.classList.remove('on');
+  } else {
+    const ms = parseInt(document.getElementById('interval-sel').value);
+    autoInterval = setInterval(sendOnce, ms);
+    btn.textContent = 'หยุด Auto Send';
+    btn.classList.add('on');
+    sendOnce();
+  }
+}
+
+async function setStatus(status) {
+  if (!selectedMachine) return;
+  await fetch(`${API_MCH}?action=status`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ machine_id: selectedMachine, status, note: 'จาก Simulator' })
+  });
+  addLog(new Date().toLocaleTimeString('th-TH'), `สถานะ → ${status}`, 'ok');
+}
+
+function addLog(ts, msg, type='ok') {
+  const wrap = document.getElementById('log-wrap');
+  const div = document.createElement('div');
+  div.className = 'log-item ' + type;
+  div.innerHTML = `<span class="log-ts">${ts}</span>${msg}`;
+  wrap.insertBefore(div, wrap.firstChild);
+  if (wrap.children.length > 30) wrap.lastChild.remove();
+}
+
+function showAlertToast(msg) {
+  const container = document.getElementById('alert-toast');
+  const div = document.createElement('div');
+  div.className = 'toast-item';
+  div.textContent = '⚠ ' + msg;
+  container.appendChild(div);
+  setTimeout(() => div.remove(), 5000);
+}
+
+initCharts();
+loadMachines();
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Machine Monitor — Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f12;--bg2:#13161b;--bg3:#1a1e25;
+  --border:#2a2f3a;--border2:#3a4050;
+  --text:#e2e6ef;--muted:#7a8299;--dim:#4a5060;
+  --cyan:#00d4ff;--red:#ff4d6d;--green:#22d98a;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans Thai',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;display:flex;align-items:center;justify-content:center;}
+
+.login-wrap{width:100%;max-width:400px;padding:24px;}
+
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;font-weight:500;color:var(--cyan);margin-bottom:32px;justify-content:center;}
+.logo-icon{width:32px;height:32px;border:1.5px solid var(--cyan);border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.logo-icon svg{width:18px;height:18px;}
+
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:32px;}
+
+.card-title{font-size:18px;font-weight:500;color:var(--text);margin-bottom:4px;}
+.card-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+
+.field{margin-bottom:18px;}
+.field label{display:block;font-size:11px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;}
+.field input{
+  width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:11px 14px;border-radius:8px;font-family:var(--sans);font-size:14px;
+  transition:border-color .15s;
+}
+.field input:focus{outline:none;border-color:var(--cyan);}
+.field input::placeholder{color:var(--dim);}
+
+.btn-login{
+  width:100%;background:var(--cyan);color:#0d0f12;border:none;
+  padding:12px;border-radius:8px;font-family:var(--mono);font-size:13px;font-weight:500;
+  cursor:pointer;letter-spacing:.05em;transition:opacity .15s;margin-top:4px;
+}
+.btn-login:hover{opacity:.85;}
+.btn-login:disabled{opacity:.4;cursor:not-allowed;}
+
+.error-msg{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);color:var(--red);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none;}
+.error-msg.show{display:block;}
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="2" y="6" width="12" height="8" rx="1.5"/>
+        <path d="M5 6V4a3 3 0 016 0v2"/>
+        <circle cx="8" cy="10.5" r="1.5" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    MACHINE MONITOR
+  </div>
+
+  <div class="card">
+    <div class="card-title">เข้าสู่ระบบ</div>
+    <div class="card-sub">สำหรับผู้ดูแลระบบเท่านั้น</div>
+
+    <div class="error-msg" id="err-msg">username หรือ password ไม่ถูกต้อง</div>
+
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="กรอก username" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="กรอก password" autocomplete="current-password">
+    </div>
+    <button class="btn-login" id="login-btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+  </div>
+</div>
+
+<script>
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('err-msg');
+
+  if (!username || !password) {
+    err.textContent = 'กรุณากรอก username และ password';
+    err.classList.add('show');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'กำลังตรวจสอบ...';
+  err.classList.remove('show');
+
+  try {
+    const res = await fetch('api/auth.php?action=login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      window.location.href = 'index.html';
+    } else {
+      err.textContent = data.error || 'เข้าสู่ระบบไม่สำเร็จ';
+      err.classList.add('show');
+    }
+  } catch(e) {
+    err.textContent = 'ไม่สามารถเชื่อมต่อได้';
+    err.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'เข้าสู่ระบบ';
+  }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+async function checkSession() {
+  try {
+    const res = await fetch('api/auth.php?action=check');
+    const data = await res.json();
+    if (data.logged_in) window.location.href = 'index.html';
+  } catch(e) {}
+}
+checkSession();
+</script>
+</body>
+</html>

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Machine Monitoring System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d0f12;
+  --bg2:      #13161b;
+  --bg3:      #1a1e25;
+  --border:   #2a2f3a;
+  --border2:  #3a4050;
+  --text:     #e2e6ef;
+  --muted:    #7a8299;
+  --dim:      #4a5060;
+  --green:    #22d98a;
+  --green-bg: rgba(34,217,138,.1);
+  --amber:    #f5a623;
+  --amber-bg: rgba(245,166,35,.1);
+  --red:      #ff4d6d;
+  --red-bg:   rgba(255,77,109,.1);
+  --blue:     #4d9fff;
+  --blue-bg:  rgba(77,159,255,.1);
+  --cyan:     #00d4ff;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans Thai', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- HEADER ---------- */
+header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .05em;
+  color: var(--cyan);
+}
+.logo-icon {
+  width: 28px; height: 28px;
+  border: 1.5px solid var(--cyan);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.logo-icon svg { width: 16px; height: 16px; }
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.live-pill {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 11px; color: var(--green);
+  background: var(--green-bg);
+  border: 1px solid rgba(34,217,138,.25);
+  padding: 4px 10px; border-radius: 20px;
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+#clock { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* ---------- LAYOUT ---------- */
+main { flex: 1; padding: 24px; max-width: 1400px; width: 100%; margin: 0 auto; }
+
+/* ---------- SUMMARY BAR ---------- */
+.summary-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.stat-card:hover { border-color: var(--border2); }
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+}
+.stat-card.c-green::before { background: var(--green); }
+.stat-card.c-amber::before { background: var(--amber); }
+.stat-card.c-red::before   { background: var(--red); }
+.stat-card.c-blue::before  { background: var(--blue); }
+.stat-label { font-size: 11px; color: var(--muted); font-family: var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+.stat-value { font-size: 28px; font-weight: 300; color: var(--text); font-family: var(--mono); }
+.stat-value span { font-size: 13px; color: var(--muted); margin-left: 4px; }
+
+/* ---------- GRID ---------- */
+.content-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.panel-body { padding: 20px; }
+
+/* ---------- MACHINE CARDS ---------- */
+.machine-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+}
+.machine-card:last-child { margin-bottom: 0; }
+.machine-card:hover { border-color: var(--border2); background: #1e2330; }
+.machine-card.active { border-color: var(--cyan); }
+.machine-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.machine-name { font-size: 15px; font-weight: 500; color: var(--text); }
+.machine-code { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+.status-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.status-Running  { background: var(--green-bg); color: var(--green);  border: 1px solid rgba(34,217,138,.3); }
+.status-Idle     { background: var(--amber-bg); color: var(--amber);  border: 1px solid rgba(245,166,35,.3); }
+.status-Stopped  { background: var(--blue-bg);  color: var(--blue);   border: 1px solid rgba(77,159,255,.3); }
+.status-Breakdown{ background: var(--red-bg);   color: var(--red);    border: 1px solid rgba(255,77,109,.3); }
+
+.sensor-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.sensor-item { text-align: center; }
+.sensor-num  { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--text); }
+.sensor-num.warn { color: var(--amber); }
+.sensor-num.crit { color: var(--red); }
+.sensor-lbl  { font-size: 10px; color: var(--dim); margin-top: 2px; }
+.alert-dot {
+  position: absolute;
+  top: 12px; right: 44px;
+  background: var(--red);
+  color: #fff;
+  font-size: 9px;
+  font-family: var(--mono);
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ---------- ALERTS ---------- */
+.alert-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.alert-item:last-child { border-bottom: none; }
+.sev-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.sev-CRITICAL { background: rgba(255,77,109,.2); color: var(--red);   border: 1px solid rgba(255,77,109,.4); }
+.sev-HIGH     { background: rgba(255,77,109,.1); color: #ff8fa3;      border: 1px solid rgba(255,77,109,.2); }
+.sev-MEDIUM   { background: var(--amber-bg);     color: var(--amber);  border: 1px solid rgba(245,166,35,.3); }
+.sev-LOW      { background: var(--green-bg);     color: var(--green);  border: 1px solid rgba(34,217,138,.2); }
+.alert-info { flex: 1; }
+.alert-type { font-size: 13px; color: var(--text); font-weight: 500; }
+.alert-msg  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.alert-meta { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 4px; }
+.resolve-btn {
+  font-family: var(--mono); font-size: 10px;
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  padding: 4px 10px; border-radius: 4px;
+  cursor: pointer;
+  transition: all .15s;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.resolve-btn:hover { border-color: var(--green); color: var(--green); }
+
+/* ---------- DETAIL PANEL ---------- */
+.full-width { grid-column: 1 / -1; }
+.sensor-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+.sensor-detail-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.sensor-detail-name { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 6px; }
+.sensor-detail-val  { font-size: 22px; font-weight: 300; font-family: var(--mono); color: var(--text); }
+.sensor-detail-unit { font-size: 11px; color: var(--dim); margin-left: 3px; }
+.sensor-detail-val.warn { color: var(--amber); }
+.sensor-detail-val.crit { color: var(--red); }
+
+/* ---------- SEND SENSOR FORM ---------- */
+.form-grid { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 8px; align-items: end; }
+.form-field label { font-size: 10px; color: var(--muted); font-family: var(--mono); display: block; margin-bottom: 4px; text-transform: uppercase; }
+.form-field input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+  transition: border-color .15s;
+}
+.form-field input:focus { outline: none; border-color: var(--cyan); }
+.btn-send {
+  background: var(--cyan);
+  color: var(--bg);
+  border: none;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  letter-spacing: .05em;
+  transition: opacity .15s;
+  white-space: nowrap;
+}
+.btn-send:hover { opacity: .85; }
+.btn-send:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ---------- TOAST ---------- */
+#toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  z-index: 999;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all .3s ease;
+  max-width: 300px;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+#toast.ok   { border-color: rgba(34,217,138,.4); color: var(--green); }
+#toast.err  { border-color: rgba(255,77,109,.4); color: var(--red); }
+
+/* ---------- EMPTY ---------- */
+.empty { text-align: center; padding: 32px; color: var(--dim); font-size: 13px; font-family: var(--mono); }
+
+/* ---------- STATUS SELECT ---------- */
+.status-form { display: flex; gap: 8px; align-items: center; }
+.status-select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  flex: 1;
+}
+.status-select:focus { outline: none; border-color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="2" y="6" width="12" height="8" rx="1.5"/>
+        <path d="M5 6V4a3 3 0 016 0v2"/>
+        <circle cx="8" cy="10.5" r="1.5" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    MACHINE MONITOR
+  </div>
+  <div class="header-right">
+    <div class="live-pill"><div class="live-dot"></div> LIVE</div>
+    <div id="clock">--:--:--</div>
+    <div style="display:flex;align-items:center;gap:10px;border-left:1px solid var(--border);padding-left:14px;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);" id="admin-name">–</div>
+      <button onclick="doLogout()" style="font-family:var(--mono);font-size:11px;background:transparent;border:1px solid var(--border2);color:var(--muted);padding:4px 10px;border-radius:4px;cursor:pointer;">ออกจากระบบ</button>
+    </div>
+  </div>
+</header>
+
+<!-- NAV TABS -->
+<div style="background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;display:flex;gap:0;position:sticky;top:56px;z-index:99;">
+  <button onclick="showTab('dashboard')" id="tab-dashboard" style="font-family:var(--mono);font-size:11px;padding:12px 20px;background:transparent;border:none;border-bottom:2px solid var(--cyan);color:var(--cyan);cursor:pointer;letter-spacing:.06em;text-transform:uppercase;">Dashboard</button>
+  <button onclick="showTab('threshold')" id="tab-threshold" style="font-family:var(--mono);font-size:11px;padding:12px 20px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;letter-spacing:.06em;text-transform:uppercase;">Threshold Settings</button>
+  
+</div>
+<div id="page-dashboard">
+<main>
+  <!-- Summary -->
+  <div class="summary-bar">
+    <div class="stat-card c-green">
+      <div class="stat-label">เครื่องทั้งหมด</div>
+      <div class="stat-value" id="s-total">–</div>
+    </div>
+    <div class="stat-card c-green">
+      <div class="stat-label">Running</div>
+      <div class="stat-value" id="s-running" style="color:var(--green)">–</div>
+    </div>
+    <div class="stat-card c-red">
+      <div class="stat-label">Breakdown</div>
+      <div class="stat-value" id="s-breakdown" style="color:var(--red)">–</div>
+    </div>
+    <div class="stat-card c-amber">
+      <div class="stat-label">Open Alerts</div>
+      <div class="stat-value" id="s-alerts" style="color:var(--amber)">–</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="content-grid" id="main-grid">
+    <!-- Machines -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">เครื่องจักร</span>
+        <button class="resolve-btn" onclick="loadMachines()">↻ รีเฟรช</button>
+      </div>
+      <div class="panel-body" id="machine-list">
+        <div class="empty">กำลังโหลด...</div>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">การแจ้งเตือนที่ยังค้างอยู่</span>
+        <button class="resolve-btn" onclick="loadAlerts()">↻ รีเฟรช</button>
+      </div>
+      <div class="panel-body" id="alert-list">
+        <div class="empty">กำลังโหลด...</div>
+      </div>
+    </div>
+
+    <!-- Detail -->
+    <div class="panel full-width" id="detail-panel" style="display:none">
+      <div class="panel-header">
+        <span class="panel-title" id="detail-title">รายละเอียดเครื่อง</span>
+        <button class="resolve-btn" onclick="closeDetail()">✕ ปิด</button>
+      </div>
+      <div class="panel-body">
+        <!-- sensor detail -->
+        <div style="margin-bottom:20px">
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:10px;">ค่าเซนเซอร์ล่าสุด</div>
+          <div class="sensor-detail-grid" id="detail-sensors"></div>
+        </div>
+        <!-- update status -->
+        <div style="margin-bottom:20px; padding: 16px; background: var(--bg3); border: 1px solid var(--border); border-radius:8px;">
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:10px;">อัปเดตสถานะ</div>
+          <div class="status-form">
+            <select class="status-select" id="new-status">
+              <option>Running</option>
+              <option>Idle</option>
+              <option>Stopped</option>
+              <option>Breakdown</option>
+            </select>
+            <input type="text" placeholder="หมายเหตุ (optional)"
+              style="flex:2;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--sans);font-size:13px;"
+              id="status-note">
+            <button class="btn-send" onclick="updateStatus()">บันทึก</button>
+          </div>
+        </div>
+        <!-- send sensor -->
+        <div style="padding: 16px; background: var(--bg3); border: 1px solid var(--border); border-radius:8px;">
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:10px;">บันทึกค่าเซนเซอร์ (ทดสอบ)</div>
+          <div class="form-grid">
+            <div class="form-field"><label>Vibration<br><small style="color:var(--dim)">mm/s</small></label><input type="number" step="0.1" id="f-vib" placeholder="2.4"></div>
+            <div class="form-field"><label>Temperature<br><small style="color:var(--dim)">°C</small></label><input type="number" step="0.1" id="f-temp" placeholder="72.0"></div>
+            <div class="form-field"><label>Current<br><small style="color:var(--dim)">A</small></label><input type="number" step="0.1" id="f-amp" placeholder="18.5"></div>
+            <div class="form-field"><label>Pressure<br><small style="color:var(--dim)">bar</small></label><input type="number" step="0.1" id="f-pres" placeholder="6.2"></div>
+            <div class="form-field"><label>Oil Level<br><small style="color:var(--dim)">%</small></label><input type="number" step="1" id="f-oil" placeholder="85"></div>
+            <button class="btn-send" id="send-btn" onclick="sendSensor()">ส่งข้อมูล ↗</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</div><!-- end page-dashboard -->
+
+<!-- PAGE: THRESHOLD -->
+<div id="page-threshold" style="display:none;padding:24px;max-width:1000px;margin:0 auto;">
+  <div style="font-size:16px;font-weight:500;color:var(--text);margin-bottom:4px;">ตั้งค่าเกณฑ์การแจ้งเตือน</div>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:20px;">กำหนดค่า Warning และ Critical ของแต่ละเซนเซอร์ต่อเครื่องจักร</div>
+  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-size:12px;color:var(--muted);margin-bottom:20px;line-height:1.7;"><span style='color:var(--amber)'>Warning</span> = แจ้งเตือนสีเหลือง &nbsp;|&nbsp; <span style='color:var(--red)'>Critical</span> = แจ้งเตือนฉุกเฉิน เปลี่ยนสถานะเป็น Breakdown<br>Oil Level: ยิ่งน้อยยิ่งแย่</div>
+  <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;" id="th-tabs"></div>
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;">
+    <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);" id="th-panel-title">เกณฑ์เซนเซอร์</span>
+      <button onclick="saveThreshold()" style="background:var(--cyan);color:var(--bg);border:none;padding:8px 20px;border-radius:6px;font-family:var(--mono);font-size:11px;font-weight:500;cursor:pointer;">บันทึก</button>
+    </div>
+    <table style="width:100%;border-collapse:collapse;" id="th-table">
+      <tr>
+        <th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 20px;text-align:left;border-bottom:1px solid var(--border);">เซนเซอร์</th>
+        <th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 20px;text-align:left;border-bottom:1px solid var(--border);">หน่วย</th>
+        <th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);padding:10px 20px;text-align:left;border-bottom:1px solid var(--border);">Warning</th>
+        <th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--red);padding:10px 20px;text-align:left;border-bottom:1px solid var(--border);">Critical</th>
+        <th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 20px;text-align:left;border-bottom:1px solid var(--border);">หมายเหตุ</th>
+      </tr>
+      <tbody id="th-body"></tbody>
+    </table>
+  </div>
+</div><!-- end page-threshold -->
+
+<div id="toast"></div>
+
+<script>
+const API = 'api/machines.php';
+let selectedMachineId = null;
+let machines = [];
+
+// ---- Clock ----
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('th-TH');
+}
+tick(); setInterval(tick, 1000);
+
+// ---- Fetch helpers ----
+async function apiFetch(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function apiPost(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---- Toast ----
+let toastTimer;
+function showToast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 3000);
+}
+
+// ---- Severity color ----
+function sevClass(s) { return 'sev-' + s; }
+function statusClass(s) { return 'status-' + s; }
+
+// ---- Sensor warn class ----
+function warnClass(field, val) {
+  if (val === null) return '';
+  if (field === 'vibration'   && val > 3.5) return val > 5 ? 'crit' : 'warn';
+  if (field === 'temperature' && val > 75)  return val > 85 ? 'crit' : 'warn';
+  if (field === 'current_amp' && val > 35)  return val > 45 ? 'crit' : 'warn';
+  return '';
+}
+
+// ---- Load machines ----
+async function loadMachines() {
+  try {
+    machines = await apiFetch(`${API}?action=list`);
+    renderMachines();
+    updateSummary();
+  } catch(e) { showToast('โหลดข้อมูลไม่สำเร็จ', 'err'); }
+}
+
+function renderMachines() {
+  const el = document.getElementById('machine-list');
+  if (!machines.length) { el.innerHTML = '<div class="empty">ไม่พบข้อมูล</div>'; return; }
+  el.innerHTML = machines.map(m => {
+    const s = m.current_status || 'Unknown';
+    const sensors = {
+      vibration: m.vibration, temperature: m.temperature,
+      current_amp: m.current_amp, pressure: m.pressure, oil_level: m.oil_level
+    };
+    const alertBadge = m.open_alerts > 0
+      ? `<div class="alert-dot">${m.open_alerts}</div>` : '';
+    return `
+    <div class="machine-card${selectedMachineId === m.machine_id ? ' active' : ''}"
+         onclick="selectMachine('${m.machine_id}')">
+      ${alertBadge}
+      <div class="machine-top">
+        <div>
+          <div class="machine-name">${m.name}</div>
+          <div class="machine-code">${m.machine_code} · ${m.location}</div>
+        </div>
+        <span class="status-badge ${statusClass(s)}">${s}</span>
+      </div>
+      <div class="sensor-row">
+        <div class="sensor-item">
+          <div class="sensor-num" id="sv-vib-${m.machine_id}">–</div>
+          <div class="sensor-lbl">mm/s</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-num" id="sv-tmp-${m.machine_id}">–</div>
+          <div class="sensor-lbl">°C</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-num" id="sv-amp-${m.machine_id}">–</div>
+          <div class="sensor-lbl">A</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-num" id="sv-prs-${m.machine_id}">–</div>
+          <div class="sensor-lbl">bar</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-num" id="sv-oil-${m.machine_id}">–</div>
+          <div class="sensor-lbl">% oil</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  machines.forEach(m => loadSensorSnippet(m.machine_id));
+}
+
+async function loadSensorSnippet(id) {
+  try {
+    const d = await apiFetch(`${API}?action=detail&id=${id}`);
+    const s = d.latest_sensor;
+    if (!s) return;
+    const setEl = (elId, val, field) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.textContent = val !== null ? parseFloat(val).toFixed(1) : '–';
+      el.className = 'sensor-num ' + warnClass(field, val);
+    };
+    setEl(`sv-vib-${id}`, s.vibration,   'vibration');
+    setEl(`sv-tmp-${id}`, s.temperature, 'temperature');
+    setEl(`sv-amp-${id}`, s.current_amp, 'current_amp');
+    setEl(`sv-prs-${id}`, s.pressure,    'pressure');
+    setEl(`sv-oil-${id}`, s.oil_level,   'oil_level');
+  } catch(e) {}
+}
+
+function updateSummary() {
+  document.getElementById('s-total').textContent = machines.length;
+  document.getElementById('s-running').textContent = machines.filter(m => m.current_status === 'Running').length;
+  document.getElementById('s-breakdown').textContent = machines.filter(m => m.current_status === 'Breakdown').length;
+  const totalAlerts = machines.reduce((a, m) => a + parseInt(m.open_alerts || 0), 0);
+  document.getElementById('s-alerts').textContent = totalAlerts;
+}
+
+// ---- Load alerts ----
+async function loadAlerts() {
+  try {
+    const alerts = await apiFetch(`${API}?action=alerts&resolved=0`);
+    const el = document.getElementById('alert-list');
+    if (!alerts.length) { el.innerHTML = '<div class="empty">ไม่มีการแจ้งเตือนค้างอยู่</div>'; return; }
+    el.innerHTML = alerts.map(a => `
+      <div class="alert-item" id="alert-${a.alert_id}">
+        <span class="sev-badge ${sevClass(a.severity)}">${a.severity}</span>
+        <div class="alert-info">
+          <div class="alert-type">${a.alert_type}</div>
+          <div class="alert-msg">${a.message}</div>
+          <div class="alert-meta">${a.machine_code} · ${formatTime(a.triggered_at)}</div>
+        </div>
+        <button class="resolve-btn" onclick="resolveAlert('${a.alert_id}')">✓ Resolve</button>
+      </div>`).join('');
+  } catch(e) { showToast('โหลด alerts ไม่สำเร็จ', 'err'); }
+}
+
+async function resolveAlert(id) {
+  try {
+    await apiPost(`${API}?action=resolve_alert`, { alert_id: id });
+    document.getElementById('alert-' + id)?.remove();
+    loadMachines();
+    showToast('Resolved แล้ว ✓');
+  } catch(e) { showToast('ไม่สำเร็จ', 'err'); }
+}
+
+// ---- Select machine ----
+async function selectMachine(id) {
+  selectedMachineId = id;
+  document.querySelectorAll('.machine-card').forEach(c => c.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  const dp = document.getElementById('detail-panel');
+  dp.style.display = 'block';
+  dp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  try {
+    const d = await apiFetch(`${API}?action=detail&id=${id}`);
+    document.getElementById('detail-title').textContent =
+      `${d.name} · ${d.machine_code}`;
+
+    const sensorDefs = [
+      { key: 'vibration',   label: 'การสั่นสะเทือน', unit: 'mm/s' },
+      { key: 'temperature', label: 'อุณหภูมิ',         unit: '°C'  },
+      { key: 'current_amp', label: 'กระแสไฟ',          unit: 'A'   },
+      { key: 'pressure',    label: 'แรงดันลม',          unit: 'bar' },
+      { key: 'oil_level',   label: 'น้ำมัน',            unit: '%'   },
+    ];
+    const s = d.latest_sensor;
+    document.getElementById('detail-sensors').innerHTML = sensorDefs.map(def => {
+      const val = s ? s[def.key] : null;
+      const display = val !== null ? parseFloat(val).toFixed(1) : '–';
+      const cls = warnClass(def.key, val);
+      return `
+        <div class="sensor-detail-card">
+          <div class="sensor-detail-name">${def.label}</div>
+          <div class="sensor-detail-val ${cls}">${display}<span class="sensor-detail-unit">${def.unit}</span></div>
+        </div>`;
+    }).join('');
+  } catch(e) { showToast('โหลด detail ไม่สำเร็จ', 'err'); }
+}
+
+function closeDetail() {
+  selectedMachineId = null;
+  document.getElementById('detail-panel').style.display = 'none';
+  document.querySelectorAll('.machine-card').forEach(c => c.classList.remove('active'));
+}
+
+// ---- Update status ----
+async function updateStatus() {
+  if (!selectedMachineId) return;
+  const status = document.getElementById('new-status').value;
+  const note   = document.getElementById('status-note').value;
+  try {
+    await apiPost(`${API}?action=status`, { machine_id: selectedMachineId, status, note });
+    showToast(`อัปเดตเป็น ${status} แล้ว ✓`);
+    loadMachines();
+    loadAlerts();
+  } catch(e) { showToast('อัปเดตไม่สำเร็จ', 'err'); }
+}
+
+// ---- Send sensor ----
+async function sendSensor() {
+  if (!selectedMachineId) return;
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  const body = {
+    machine_id:  selectedMachineId,
+    vibration:   parseFloat(document.getElementById('f-vib').value)  || null,
+    temperature: parseFloat(document.getElementById('f-temp').value) || null,
+    current_amp: parseFloat(document.getElementById('f-amp').value)  || null,
+    pressure:    parseFloat(document.getElementById('f-pres').value) || null,
+    oil_level:   parseFloat(document.getElementById('f-oil').value)  || null,
+  };
+  try {
+    await apiPost(`${API}?action=sensor`, body);
+    showToast('บันทึกค่าเซนเซอร์แล้ว ✓');
+    selectMachine(selectedMachineId);
+    loadMachines();
+    loadAlerts();
+  } catch(e) {
+    showToast('บันทึกไม่สำเร็จ', 'err');
+  } finally { btn.disabled = false; }
+}
+
+
+// ---- TAB switching ----
+function showTab(tab) {
+  document.getElementById('page-dashboard').style.display = tab === 'dashboard' ? '' : 'none';
+  document.getElementById('page-threshold').style.display = tab === 'threshold' ? '' : 'none';
+  document.getElementById('tab-dashboard').style.borderBottomColor = tab === 'dashboard' ? 'var(--cyan)' : 'transparent';
+  document.getElementById('tab-dashboard').style.color = tab === 'dashboard' ? 'var(--cyan)' : 'var(--muted)';
+  document.getElementById('tab-threshold').style.borderBottomColor = tab === 'threshold' ? 'var(--cyan)' : 'transparent';
+  document.getElementById('tab-threshold').style.color = tab === 'threshold' ? 'var(--cyan)' : 'var(--muted)';
+  if (tab === 'threshold') loadThresholdMachines();
+}
+
+// ---- Threshold ----
+const TH_API = 'api/threshold.php';
+let thSelectedId = null;
+const thSensorInfo = {
+  vibration:   { label:'Vibration',   note:'ค่าปกติ < 2.5 mm/s' },
+  temperature: { label:'Temperature', note:'ค่าปกติ 50-70°C' },
+  current_amp: { label:'Current',     note:'ขึ้นอยู่กับโหลดเครื่อง' },
+  pressure:    { label:'Pressure',    note:'ค่าปกติ 5-8 bar' },
+  oil_level:   { label:'Oil Level',   note:'ยิ่งน้อยยิ่งแย่' },
+};
+
+async function loadThresholdMachines() {
+  const r = await apiFetch(`${API}?action=list`);
+  const tabs = document.getElementById('th-tabs');
+  tabs.innerHTML = r.map((m,i) => `
+    <div onclick="selectThMachine(${m.machine_id},this)"
+      style="font-family:var(--mono);font-size:11px;padding:7px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:${i===0?'var(--cyan)':'var(--muted)'};cursor:pointer;border-color:${i===0?'var(--cyan)':'var(--border)'};">
+      ${m.machine_code}
+    </div>`).join('');
+  if (r.length) selectThMachine(r[0].machine_id, tabs.children[0]);
+}
+
+async function selectThMachine(id, el) {
+  thSelectedId = id;
+  document.querySelectorAll('#th-tabs div').forEach(t => {
+    t.style.color='var(--muted)'; t.style.borderColor='var(--border)';
+  });
+  el.style.color='var(--cyan)'; el.style.borderColor='var(--cyan)';
+  const m = machines.find(x => x.machine_id == id);
+  document.getElementById('th-panel-title').textContent = 'เกณฑ์เซนเซอร์' + (m ? ' — '+m.name : '');
+
+  const rows = await apiFetch(`${TH_API}?action=get&id=${id}`);
+  const map = {};
+  rows.forEach(r => map[r.sensor_name] = r);
+  const order = ['vibration','temperature','current_amp','pressure','oil_level'];
+  const units  = { vibration:'mm/s', temperature:'°C', current_amp:'A', pressure:'bar', oil_level:'%' };
+  document.getElementById('th-body').innerHTML = order.map(key => {
+    const info = thSensorInfo[key] || {};
+    const th = map[key] || { warn_value:0, critical_value:0 };
+    return `<tr>
+      <td style="padding:10px 20px;border-bottom:0.5px solid var(--border);font-family:var(--mono);font-size:12px;color:var(--text);">${info.label||key}</td>
+      <td style="padding:10px 20px;border-bottom:0.5px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);">${units[key]}</td>
+      <td style="padding:10px 20px;border-bottom:0.5px solid var(--border);">
+        <input type="number" id="tw-${id}-${key}" value="${th.warn_value}" step="0.1" min="0"
+          style="background:var(--bg3);border:1px solid var(--amber);color:var(--text);padding:6px 10px;border-radius:6px;font-family:var(--mono);font-size:13px;width:100px;">
+      </td>
+      <td style="padding:10px 20px;border-bottom:0.5px solid var(--border);">
+        <input type="number" id="tc-${id}-${key}" value="${th.critical_value}" step="0.1" min="0"
+          style="background:var(--bg3);border:1px solid var(--red);color:var(--text);padding:6px 10px;border-radius:6px;font-family:var(--mono);font-size:13px;width:100px;">
+      </td>
+      <td style="padding:10px 20px;border-bottom:0.5px solid var(--border);font-size:11px;color:var(--muted);">${info.note||''}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function saveThreshold() {
+  if (!thSelectedId) return;
+  const order = ['vibration','temperature','current_amp','pressure','oil_level'];
+  const units  = { vibration:'mm/s', temperature:'°C', current_amp:'A', pressure:'bar', oil_level:'%' };
+  const thresholds = order.map(key => ({
+    sensor_name:    key,
+    warn_value:     parseFloat(document.getElementById('tw-'+thSelectedId+'-'+key).value),
+    critical_value: parseFloat(document.getElementById('tc-'+thSelectedId+'-'+key).value),
+    unit:           units[key],
+  }));
+  try {
+    await apiPost(`${TH_API}?action=save`, { machine_id: thSelectedId, thresholds });
+    showToast('บันทึก Threshold แล้ว ✓');
+  } catch(e) { showToast('บันทึกไม่สำเร็จ', 'err'); }
+}
+
+// ---- Helpers ----
+function formatTime(ts) {
+  return new Date(ts).toLocaleString('th-TH', {
+    year:'numeric', month:'short', day:'numeric',
+    hour:'2-digit', minute:'2-digit'
+  });
+}
+
+// ---- Auto-refresh ----
+async function checkAuth() {
+  try {
+    const res = await fetch('api/auth.php?action=check');
+    const data = await res.json();
+    if (!data.logged_in) {
+      window.location.href = 'login.html';
+    } else {
+      document.getElementById('admin-name').textContent = data.full_name;
+    }
+  } catch(e) {
+    window.location.href = 'login.html';
+  }
+}
+
+async function doLogout() {
+  await fetch('api/auth.php?action=logout');
+  window.location.href = 'login.html';
+}
+
+checkAuth();
+loadMachines();
+loadAlerts();
+setInterval(() => { loadMachines(); loadAlerts(); }, 30000);
+</script>
+</body>
+</html>
